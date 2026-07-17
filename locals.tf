@@ -77,6 +77,7 @@ locals {
   acm_certificate_arn             = var.lb_type == "alb" ? module.pod[0].acm_certificate_arn : null
 
   cloudwatch_agent_config_path = "/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json"
+  nvidia_runtime_setup_path    = "/opt/ecs/setup-nvidia-runtime.sh"
   cloudwatch_agent_container_resources = {
     cpu    = 128
     memory = 256

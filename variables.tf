@@ -264,6 +264,32 @@ variable "enable_container_insights" {
   default     = false
 }
 
+variable "enable_gpu_metrics" {
+  description = <<-EOT
+    Collect NVIDIA GPU metrics from every EC2 instance in this cluster via the
+    CloudWatch agent daemon. When enabled, the daemon publishes metrics such as
+    nvidia_smi_utilization_gpu, nvidia_smi_memory_used, and nvidia_smi_temperature_gpu
+    to CloudWatch (namespace CWAgent), dimensioned per instance so an Auto Scaling
+    Group's GPU fleet stays distinguishable.
+
+    Requirements (the module does not install these for you):
+    - A GPU instance type (e.g. g5, g6, p4d) set via asg_instance_type.
+    - A GPU AMI where the NVIDIA driver and nvidia-smi are present on the host
+      (set via ami_id, e.g. the ECS GPU-optimized AMI or a DLAMI).
+
+    How it works: the CloudWatch agent runs as an ECS daemon container, so it needs
+    access to the host's nvidia-smi. To grant that without reserving a whole GPU,
+    the module sets the host's default Docker runtime to "nvidia" via cloud-init and
+    runs the daemon with NVIDIA_VISIBLE_DEVICES=all. This is AWS's documented pattern
+    for sharing GPUs with a monitoring container. Non-GPU containers are unaffected.
+
+    Requires enable_cloudwatch_logs = true (the daemon is only deployed then).
+    Default: false (config, userdata, and daemon are byte-identical to disabled).
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "enable_vector_agent" {
   description = <<-EOT
     Deploy a Vector Agent daemon on every EC2 instance in this cluster.

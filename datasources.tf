@@ -73,7 +73,7 @@ data "cloudinit_config" "ecs" {
                     path : local.cloudwatch_agent_config_path
                     permissions : "0644"
                     content : templatefile(
-                      "${path.module}/assets/cloudwatch_agent_config.tftmpl",
+                      "${path.module}/assets/${var.enable_gpu_metrics ? "cloudwatch_agent_gpu_config.tftmpl" : "cloudwatch_agent_config.tftmpl"}",
                       {
                         syslog_group_name : aws_cloudwatch_log_group.ecs_ec2_syslog[0].name
                         dmesg_group_name : aws_cloudwatch_log_group.ecs_ec2_dmesg[0].name
@@ -97,16 +97,29 @@ data "cloudinit_config" "ecs" {
                     )
                   }
                 ] : [],
+                var.enable_gpu_metrics == true ? [
+                  {
+                    path : local.nvidia_runtime_setup_path
+                    permissions : "0755"
+                    content : file("${path.module}/assets/setup_nvidia_runtime.sh")
+                  }
+                ] : [],
                 var.extra_files
               )
             },
             {
-              "runcmd" : concat([
-                "fallocate -l ${data.aws_ec2_instance_type.ecs.memory_size * 2}M /swapfile",
-                "chmod 600 /swapfile",
-                "mkswap /swapfile",
-                "swapon /swapfile"
-              ], var.cloudinit_extra_commands)
+              # The nvidia default-runtime change must land before the swap setup
+              # so Docker (and the ECS agent) come up with GPU access on first boot.
+              "runcmd" : concat(
+                var.enable_gpu_metrics == true ? [local.nvidia_runtime_setup_path] : [],
+                [
+                  "fallocate -l ${data.aws_ec2_instance_type.ecs.memory_size * 2}M /swapfile",
+                  "chmod 600 /swapfile",
+                  "mkswap /swapfile",
+                  "swapon /swapfile"
+                ],
+                var.cloudinit_extra_commands
+              )
             }
           )
 

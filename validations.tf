@@ -392,3 +392,34 @@ check "autoscaling_target_valid_for_metric" {
     EOF
   }
 }
+
+# Cross-variable validation: GPU metrics require the CloudWatch agent daemon
+check "gpu_metrics_requires_cloudwatch_logs" {
+  assert {
+    condition     = var.enable_gpu_metrics ? var.enable_cloudwatch_logs : true
+    error_message = <<-EOF
+      ╔════════════════════════════════════════════════════════════════════════╗
+      ║                    ⚠️  CONFIGURATION ERROR ⚠️                          ║
+      ╚════════════════════════════════════════════════════════════════════════╝
+
+      GPU metrics collection requires the CloudWatch agent daemon.
+
+      Current configuration:
+        - enable_gpu_metrics:     ${var.enable_gpu_metrics}
+        - enable_cloudwatch_logs: ${var.enable_cloudwatch_logs}
+
+      Problem:
+        NVIDIA GPU metrics are published by the CloudWatch agent, which this module
+        only deploys (as an ECS daemon) when enable_cloudwatch_logs = true. With
+        enable_cloudwatch_logs = false there is no agent to collect GPU metrics.
+
+      Solution:
+        Set enable_cloudwatch_logs = true when enabling GPU metrics:
+
+        enable_cloudwatch_logs = true
+        enable_gpu_metrics     = true
+
+      ════════════════════════════════════════════════════════════════════════
+    EOF
+  }
+}

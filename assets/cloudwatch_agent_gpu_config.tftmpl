@@ -1,0 +1,49 @@
+{
+  "agent": {
+    "logfile": "/var/log/amazon-cloudwatch-agent.log",
+    "debug": false
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/messages",
+            "log_group_name": "${syslog_group_name}",
+            "log_stream_name": "{local_hostname}"
+          },
+          {
+            "file_path": "/var/log/dmesg",
+            "log_group_name": "${dmesg_group_name}",
+            "log_stream_name": "{local_hostname}"
+          }
+        ]
+      }
+    }
+  },
+  "metrics": {
+    "namespace": "CWAgent",
+    "append_dimensions": {
+      "InstanceId": "$${aws:InstanceId}",
+      "AutoScalingGroupName": "$${aws:AutoScalingGroupName}"
+    },
+    "aggregation_dimensions": [
+      ["AutoScalingGroupName"],
+      ["AutoScalingGroupName", "index"],
+      ["InstanceId", "index"]
+    ],
+    "metrics_collected": {
+      "nvidia_gpu": {
+        "measurement": [
+          "utilization_gpu",
+          "utilization_memory",
+          "memory_used",
+          "memory_total",
+          "temperature_gpu",
+          "power_draw"
+        ],
+        "metrics_collection_interval": 60
+      }
+    }
+  }
+}
