@@ -578,6 +578,49 @@ enable_container_insights = true
 >   '/aws/ecs/containerinsights/<cluster>/performance'
 > ```
 
+### `enable_gpu_metrics`
+
+Collect NVIDIA GPU metrics from every EC2 instance via the CloudWatch agent
+daemon. Publishes `nvidia_smi_utilization_gpu`, `nvidia_smi_memory_used`,
+`nvidia_smi_memory_total`, `nvidia_smi_utilization_memory`,
+`nvidia_smi_temperature_gpu`, and `nvidia_smi_power_draw` to the `CWAgent`
+namespace, dimensioned per instance (`InstanceId`, `AutoScalingGroupName`,
+`index`) so an Auto Scaling Group's GPU fleet stays distinguishable.
+
+| Default |
+|---------|
+| `false` |
+
+**Requirements (not installed by this module):**
+
+- A GPU instance type (`asg_instance_type`, e.g. `g5.xlarge`, `g6.xlarge`, `p4d.24xlarge`).
+- A GPU AMI (`ami_id`) where the NVIDIA driver and the `nvidia-container-runtime`
+  are present on the host (e.g. the ECS GPU-optimized AMI or a Deep Learning AMI).
+- `enable_cloudwatch_logs = true` (the daemon is only deployed then).
+
+```hcl
+enable_cloudwatch_logs = true
+enable_gpu_metrics     = true
+asg_instance_type      = "g5.xlarge"
+ami_id                 = "ami-xxxxxxxx" # ECS GPU-optimized AMI / DLAMI
+```
+
+**How it works:** the CloudWatch agent runs as an ECS daemon container, so it
+needs the host's `nvidia-smi`. To grant that without reserving a whole GPU from
+the workload, the module sets the host's **default Docker runtime to `nvidia`**
+via cloud-init and runs the daemon with `NVIDIA_VISIBLE_DEVICES=all` and
+`NVIDIA_DRIVER_CAPABILITIES=utility`. The nvidia runtime then injects `nvidia-smi`
+and NVML into the container. This is AWS's documented pattern for sharing GPUs
+with a monitoring container; non-GPU containers are unaffected. When
+`enable_gpu_metrics = false`, the agent config, userdata, and daemon are
+byte-identical to a deployment without this feature.
+
+> **Per-instance dimensions:** `InstanceId` / `AutoScalingGroupName` are resolved
+> by the agent from instance metadata (IMDS). If your instances set the IMDS hop
+> limit to `1`, the bridge-network daemon container cannot reach IMDS and those
+> dimensions will be empty; GPU metrics still publish under `index`/`name`/`arch`.
+> Set the IMDS hop limit to `2` for full per-instance attribution.
+
 ---
 
 ## Environment and Secrets

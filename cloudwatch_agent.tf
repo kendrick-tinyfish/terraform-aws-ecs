@@ -63,24 +63,41 @@ resource "aws_ecs_task_definition" "cloudwatch_agent" {
 
   container_definitions = jsonencode(
     [
-      {
-        name      = "cloudwatch-agent"
-        image     = var.cloudwatch_agent_image
-        memory    = local.cloudwatch_agent_container_resources.memory
-        cpu       = local.cloudwatch_agent_container_resources.cpu
-        essential = true
-        mountPoints = [
-          {
-            sourceVolume  = "log-volume"
-            containerPath = "/var/log"
-          },
-          {
-            sourceVolume  = "config-volume"
-            containerPath = "/etc/cwagentconfig"
-            readOnly      = true
-          }
-        ]
-      }
+      merge(
+        {
+          name      = "cloudwatch-agent"
+          image     = var.cloudwatch_agent_image
+          memory    = local.cloudwatch_agent_container_resources.memory
+          cpu       = local.cloudwatch_agent_container_resources.cpu
+          essential = true
+          mountPoints = [
+            {
+              sourceVolume  = "log-volume"
+              containerPath = "/var/log"
+            },
+            {
+              sourceVolume  = "config-volume"
+              containerPath = "/etc/cwagentconfig"
+              readOnly      = true
+            }
+          ]
+        },
+        # When GPU metrics are enabled the host default runtime is nvidia, so
+        # these env vars expose all host GPUs to the daemon (utility capability
+        # is enough for nvidia-smi) without reserving a GPU from the workload.
+        var.enable_gpu_metrics ? {
+          environment = [
+            {
+              name  = "NVIDIA_VISIBLE_DEVICES"
+              value = "all"
+            },
+            {
+              name  = "NVIDIA_DRIVER_CAPABILITIES"
+              value = "utility"
+            }
+          ]
+        } : {}
+      )
     ]
   )
 
